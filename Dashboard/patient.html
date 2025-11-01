@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Patient Details</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f4f4f9;
+        color: #333;
+        line-height: 1.6;
+        padding: 20px;
+      }
+
+      .container {
+        background-color: #fff;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        max-width: 1200px;
+        margin: 0 auto;
+        margin-bottom: 40px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        color: #333;
+      }
+
+      h2 {
+        margin: 15px 0;
+      }
+
+      /* Layout Styling */
+      .container.video-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        justify-content: space-around;
+        align-items: flex-start;
+      }
+
+      #video-list,
+      #processed-video-list {
+        flex: 1;
+        min-width: 300px;
+        max-width: 45%;
+      }
+
+      .video-item {
+        margin-bottom: 20px;
+        text-align: center;
+      }
+
+      video {
+        width: 100%;
+        border-radius: 10px;
+        margin-bottom: 10px;
+      }
+
+      /* Buttons and Forms */
+      input[type="file"] {
+        display: none;
+      }
+
+      label[for="video"] {
+        padding: 10px 20px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+      }
+
+      label[for="video"]:hover {
+        background-color: #0056b3;
+      }
+
+      button {
+        padding: 10px 15px;
+        background-color: #28a745;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+      }
+
+      button:hover {
+        background-color: #218838;
+      }
+
+      .trim-form,
+      .operation-form {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .trim-form input,
+      .operation-form select {
+        width: 80px;
+        padding: 5px;
+        text-align: center;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+      }
+
+      .operation-form select {
+        width: auto;
+      }
+
+      /* Loading Spinner */
+      #loading-spinner {
+        display: none;
+        border: 4px solid #f3f3f3;
+        border-radius: 50%;
+        border-top: 4px solid #3498db;
+        width: 30px;
+        height: 30px;
+        animation: spin 2s linear infinite;
+        margin: 10px auto;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 id="patient-name"></h1>
+      <p id="patient-info"></p>
+
+      <h2>Upload a new video</h2>
+
+      <form id="video-upload-form" enctype="multipart/form-data">
+        <label for="video">Choose Video</label>
+        <input type="file" id="video" name="video" accept="video/*" required />
+        <div id="loading-spinner"></div>
+      </form>
+    </div>
+
+    <div class="container video-container">
+      <div id="video-list"></div>
+      <div id="processed-video-list"></div>
+    </div>
+
+    <script>
+      const patientId = new URLSearchParams(window.location.search).get("id");
+
+      // Fetch patient details and videos
+      async function fetchPatientDetails() {
+        const response = await fetch(
+          `http://localhost:5000/api/patients/${patientId}`
+        );
+        const patient = await response.json();
+
+        document.getElementById("patient-name").textContent = patient.name;
+        document.getElementById("patient-info").innerHTML = `
+            Diagnosis: <strong>${patient.diagnosis}</strong><br>
+            Treatment: <strong>${patient.treatment}</strong><br>
+            Admission Date: <strong>${new Date(
+              patient.admissionDate
+            ).toLocaleDateString()}</strong><br>
+            Status: <strong>${patient.status}</strong>
+        `;
+
+        const videoList = document.getElementById("video-list");
+        const processedVideoList = document.getElementById(
+          "processed-video-list"
+        );
+
+        videoList.innerHTML = "";
+        processedVideoList.innerHTML = "";
+
+        // Display each original video with a trimming and operation form
+        patient.videos.forEach((video) => {
+          const videoItem = document.createElement("div");
+          videoItem.className = "video-item";
+          videoItem.innerHTML = `
+            <h3>${video.filename}</h3>
+            <video controls>
+                <source src="../ccu-pacs-backend/${video.filePath}" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+            <div class="trim-form">
+                <label for="start-time-${video._id}">Start Time:</label>
+                <input type="number" id="start-time-${video._id}" min="0" placeholder="Start time">
+                <label for="end-time-${video._id}">End Time:</label>
+                <input type="number" id="end-time-${video._id}" min="0" placeholder="End time">
+                <button onclick="trimVideo('${video._id}', document.getElementById('start-time-${video._id}').value, document.getElementById('end-time-${video._id}').value)">Trim Video</button>
+            </div>
+            
+            <div class="operation-form">
+              <label for="operation-${video._id}">Select Operation:</label>
+              <select id="operation-${video._id}">
+                <option value="convert-to-images">Convert to Images</option>
+                <option value="nbi">NBI</option>
+                <option value="superResolution">Super Resolution</option>
+                <option value="cancerClassification">Cancer Classification</option>
+              </select>
+              <button onclick="performOperation('${video._id}', document.getElementById('operation-${video._id}').value)">Process</button>
+            </div>
+          `;
+          videoList.prepend(videoItem);
+        });
+
+        // Display each processed video
+        patient.processedVideos.forEach((processedVideo) => {
+          displayProcessedVideo(processedVideo.filePath, processedVideo._id);
+        });
+      }
+
+      async function trimVideo(videoId, startTime, endTime) {
+        try {
+          const response = await fetch(
+            `http://localhost:5000/api/patients/${patientId}/videos/${videoId}/trim`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ startTime, endTime }),
+            }
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            alert("Video trimmed successfully!");
+            displayProcessedVideo(data.trimmedVideo.filePath, data.trimmedVideo._id);
+            fetchPatientDetails();
+          } else {
+            alert("Error trimming video.");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+        }
+      }
+
+      async function performOperation(videoId, operation) {
+        try {
+          console.log("Selected operation:", operation);
+
+          const response = await fetch(
+            `http://localhost:5000/api/patients/${patientId}/videos/${videoId}/operation`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ operation }),
+            }
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            alert(`${operation} executed successfully!`);
+
+            if (data.result === "video") {
+              alert("Processed Video Path: " + data.processedVideo.filePath);
+              // displayProcessedVideo(data.processedVideo.filePath);
+            } else {
+              console.log("Images Directory: " + data.imagesDir);
+              console.log("Images Files: " + data.imageFiles);
+            }
+
+            // If operation result is video, show video, else display as needed.
+            fetchPatientDetails();
+          } else {
+            alert("Error executing operation.");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+        }
+      }
+
+      document.getElementById("video").addEventListener("change", async () => {
+        const formData = new FormData(
+          document.getElementById("video-upload-form")
+        );
+        document.getElementById("loading-spinner").style.display = "block";
+
+        try {
+          const response = await fetch(
+            `http://localhost:5000/api/patients/${patientId}/upload`,
+            {
+              method: "POST",
+              body: formData,
+            }
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            alert("Video uploaded successfully!");
+            fetchPatientDetails();
+          } else {
+            alert("Error uploading video.");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+        } finally {
+          document.getElementById("loading-spinner").style.display = "none";
+        }
+      });
+
+      function displayProcessedVideo(filePath, videoId) {
+        const processedVideoItem = document.createElement("div");
+        processedVideoItem.className = "video-item";
+        processedVideoItem.innerHTML = `
+        <h3>Processed Video</h3>
+        <video controls>
+            <source src="../ccu-pacs-backend/${filePath}" type="video/mp4">
+            Your browser does not support the video tag.
+        </video>
+        <div class="operation-form">
+          <label for="operation-${videoId}">Select Operation:</label>
+          <select id="operation-${videoId}">
+            <option value="convert-to-images">Convert to Images</option>
+            <option value="nbi">NBI</option>
+            <option value="superResolution">Super Resolution</option>
+            <option value="cancerClassification">Cancer Classification</option>
+          </select>
+          <button onclick="performOperation('${videoId}', document.getElementById('operation-${videoId}').value)">Process</button>
+        </div>
+        `;
+        document
+          .getElementById("processed-video-list")
+          .prepend(processedVideoItem);
+      }
+
+      fetchPatientDetails();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processing...</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #f5f5f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .message {
+            color: #333;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .sub-message {
+            color: #666;
+            font-size: 0.9rem;
+            max-width: 300px;
+            text-align: center;
+        }
+
+        .progress {
+            width: 200px;
+            height: 4px;
+            background-color: #eee;
+            border-radius: 2px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 30%;
+            background-color: #3498db;
+            border-radius: 2px;
+            animation: progress 2s ease-in-out infinite;
+        }
+
+        @keyframes progress {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <div class="message">Processing Your Request</div>
+    <div class="sub-message">This may take a few moments. Please don't close this window.</div>
+    <div class="progress">
+        <div class="progress-bar"></div>
+    </div>
+    <script>
+        function checkProcessingStatus() {
+            fetch('/api/processing-status')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === "completed") {
+                        document.querySelector('.message').textContent = "Processing Completed!";
+                    } else if (data.status === "failed") {
+                        document.querySelector('.message').textContent = "Processing Failed.";
+                    } else {
+                        setTimeout(checkProcessingStatus, 2000);  // Retry every 2 seconds
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // Start checking the processing status when the page loads
+        checkProcessingStatus();
+    </script>
+</body>
+</html>
+
